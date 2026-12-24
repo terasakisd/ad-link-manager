@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 広告リンク管理 (Ad Link Manager)
  * Description: 投稿・固定ページごとに、案件単位で複数のbt ID / キーワードを登録し、案件まるごとワンクリックで表示/非表示切替できるメタボックス。判定方法はサイト単位で設定。
- * Version: 6.18.1
+ * Version: 6.18.2
  * Update URI: https://github.com/terasakisd/ad-link-manager/
  * Author: Mikuru
  */
@@ -1841,6 +1841,8 @@ class Ad_Link_Manager {
       try { targets = document.querySelectorAll(sel); }
       catch(e){ return; }
       targets.forEach(function(el){
+        // イメージマップの area は画像上のクリック範囲なので、代替テキストの挿入先にしない
+        if (el.tagName === 'AREA') return;
         // 既に代替テキストが挿入済みならスキップ
         if (el.nextSibling && el.nextSibling.nodeType === 1 &&
             el.nextSibling.classList && el.nextSibling.classList.contains('alm-replacement-text')) return;
@@ -1878,7 +1880,21 @@ class Ad_Link_Manager {
     var targets;
     try { targets = document.querySelectorAll(hideSel); }
     catch(e){ return; }
-    targets.forEach(function(el){ if (el.parentNode) el.parentNode.removeChild(el); });
+    targets.forEach(function(el){
+      if (!el.parentNode) return;
+      // イメージマップの area は、リンクの無い空の area に差し替える（取り除かない）。
+      // imageMapResizer 等は area の座標を「何番目か」で覚えているため、1つ取り除くと
+      // 後ろの area が前の area の座標にずれ、別の案件へ遷移してしまう
+      if (el.tagName === 'AREA') {
+        var blank = document.createElement('area');
+        blank.shape = el.shape || 'rect';
+        blank.coords = el.coords;
+        blank.alt = '';
+        el.parentNode.replaceChild(blank, el);
+        return;
+      }
+      el.parentNode.removeChild(el);
+    });
   }
   function run(){ insertReplacements(); removeHidden(); }
   if (document.readyState === 'loading') {
